@@ -60,6 +60,45 @@ jobs:
       ref: main
 ```
 
+## AI Prompt: Deep Runtime & Logic Bug Review
+
+Static analysis checks structure, capabilities, complexity, and Unreal conventions, but it cannot reason about runtime state or gameplay logic. If you want an AI coding assistant to perform a rigorous runtime and logic bug review on a plugin checkout, paste the prompt below:
+
+````markdown
+Perform a rigorous, evidence-based code review of this Unreal Engine plugin focused strictly on **runtime bugs, logic errors, memory/GC safety, concurrency races, and packaging failures**. Do not report formatting or style nitpicks.
+
+Inspect every C++ header/source file (`.h`, `.cpp`), `.Build.cs`, and `.uplugin`, and check specifically for:
+
+1. **UObject Lifetime & Garbage Collection**
+   - Raw `UObject*` / `TObjectPtr<>` members missing `UPROPERTY()` that can be garbage-collected while still referenced.
+   - `TWeakObjectPtr` / `TSharedPtr` / raw pointers dereferenced without `IsValid()` / `.IsValid()` checks.
+   - Missing cleanup or delegate unbinding in `EndPlay`, `Deinitialize`, `BeginDestroy`, or destructors.
+
+2. **Null Dereferences, Bounds & Re-entrancy**
+   - Unchecked `GetWorld()`, `GetOwner()`, `GetInstigator()`, `Cast<T>()`, or `Find()`/`FindChecked()` assumptions.
+   - Off-by-one indexing, iterator invalidation while mutating `TArray`/`TMap` in loops, or re-entrant callbacks.
+
+3. **Threading, Async & Lifecycle Races**
+   - Worker threads, `AsyncTask`, or `FTSTicker` callbacks touching `UObject`s, Slate, or `UWorld` off the Game Thread, or firing after world teardown / PIE exit.
+   - Unsynchronized shared state (`TMap`, `TArray`, flags) accessed across threads.
+
+4. **Replication & Authority**
+   - Missing `HasAuthority()` guards on gameplay state mutations.
+   - `UPROPERTY(Replicated)` / `ReplicatedUsing` missing `GetLifetimeReplicatedProps` / `DOREPLIFETIME`, or `Server` RPCs missing validation.
+
+5. **Runtime vs. Editor / Shipping Build Traps**
+   - `GEditor` or `EditorOnly` headers/APIs used outside `#if WITH_EDITOR` / `#if WITH_EDITORONLY_DATA` in `Runtime` modules.
+   - `.uplugin` module types or `.Build.cs` dependencies (`UnrealEd`, `DesktopPlatform`) that will fail to package for Shipping.
+
+For each confirmed issue, output:
+- **Severity** (`Critical` | `High` | `Medium` | `Low`)
+- **Location** (`path/to/file.cpp:line`)
+- **Failure Scenario** (how it breaks at runtime or in a packaged build)
+- **Fix** (concrete, minimal code change)
+
+If a category has no verified issues, say so explicitly rather than inventing findings.
+````
+
 ## Next Steps
 
 See the [Code Review Guide](/code-review) for the full scoring breakdown, per-check explanations, and known false positives and blind spots.
