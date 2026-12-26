@@ -60,43 +60,26 @@ jobs:
       ref: main
 ```
 
-## AI Prompt: Deep Runtime & Logic Bug Review
+## AI Prompt: Full Plugin Code Review
 
-Static analysis checks structure, capabilities, complexity, and Unreal conventions, but it cannot reason about runtime state or gameplay logic. If you want an AI coding assistant to perform a rigorous runtime and logic bug review on a plugin checkout, paste the prompt below:
+Static analysis checks structure, capabilities, complexity, and Unreal conventions, but it cannot reason about architecture, runtime state, or gameplay logic. If you want an AI coding assistant to perform a full, rigorous code review on a plugin checkout, paste the prompt below:
 
 ````markdown
-Perform a rigorous, evidence-based code review of this Unreal Engine plugin focused strictly on **runtime bugs, logic errors, memory/GC safety, concurrency races, and packaging failures**. Do not report formatting or style nitpicks.
+Perform a thorough, evidence-based code review of this Unreal Engine plugin. Inspect the `.uplugin`, `.Build.cs` files, C++ headers/sources (`.h`, `.cpp`), and any accompanying scripts or configuration files.
 
-Inspect every C++ header/source file (`.h`, `.cpp`), `.Build.cs`, and `.uplugin`, and check specifically for:
+Look for real weaknesses across the codebase, including:
+- **Runtime & logic bugs** (null dereferences, bounds/iterator bugs, `UObject`/GC lifetime & missing `UPROPERTY()`, threading/async races, replication/authority gaps, Editor vs. Shipping packaging traps)
+- **Security & supply-chain risks** (unsafe process/network/file operations, hardcoded secrets, unvalidated inputs, unsafe deserialization)
+- **Architecture & maintainability** (god classes, overly coupled modules, repeated/duplicated code, unclear ownership, missing cleanup or error handling)
 
-1. **UObject Lifetime & Garbage Collection**
-   - Raw `UObject*` / `TObjectPtr<>` members missing `UPROPERTY()` that can be garbage-collected while still referenced.
-   - `TWeakObjectPtr` / `TSharedPtr` / raw pointers dereferenced without `IsValid()` / `.IsValid()` checks.
-   - Missing cleanup or delegate unbinding in `EndPlay`, `Deinitialize`, `BeginDestroy`, or destructors.
-
-2. **Null Dereferences, Bounds & Re-entrancy**
-   - Unchecked `GetWorld()`, `GetOwner()`, `GetInstigator()`, `Cast<T>()`, or `Find()`/`FindChecked()` assumptions.
-   - Off-by-one indexing, iterator invalidation while mutating `TArray`/`TMap` in loops, or re-entrant callbacks.
-
-3. **Threading, Async & Lifecycle Races**
-   - Worker threads, `AsyncTask`, or `FTSTicker` callbacks touching `UObject`s, Slate, or `UWorld` off the Game Thread, or firing after world teardown / PIE exit.
-   - Unsynchronized shared state (`TMap`, `TArray`, flags) accessed across threads.
-
-4. **Replication & Authority**
-   - Missing `HasAuthority()` guards on gameplay state mutations.
-   - `UPROPERTY(Replicated)` / `ReplicatedUsing` missing `GetLifetimeReplicatedProps` / `DOREPLIFETIME`, or `Server` RPCs missing validation.
-
-5. **Runtime vs. Editor / Shipping Build Traps**
-   - `GEditor` or `EditorOnly` headers/APIs used outside `#if WITH_EDITOR` / `#if WITH_EDITORONLY_DATA` in `Runtime` modules.
-   - `.uplugin` module types or `.Build.cs` dependencies (`UnrealEd`, `DesktopPlatform`) that will fail to package for Shipping.
-
-For each confirmed issue, output:
-- **Severity** (`Critical` | `High` | `Medium` | `Low`)
-- **Location** (`path/to/file.cpp:line`)
-- **Failure Scenario** (how it breaks at runtime or in a packaged build)
-- **Fix** (concrete, minimal code change)
-
-If a category has no verified issues, say so explicitly rather than inventing findings.
+Organize your review as:
+1. **Executive Summary**
+   - **What it does:** Brief overview of the plugin's purpose and architecture.
+   - **What it does well:** Genuine strengths in design, safety, or Unreal idioms.
+   - **What could be better:** Key structural, reliability, or maintainability themes.
+2. **Prioritized Bugs & Suggestions**
+   - A single prioritized list ordered by impact (**Critical → High → Medium → Low**).
+   - For each item, include **Location** (`path/to/file:line`), **Issue / Weakness**, **Why it matters**, and a **Concrete Fix or Recommendation**.
 ````
 
 ## Next Steps

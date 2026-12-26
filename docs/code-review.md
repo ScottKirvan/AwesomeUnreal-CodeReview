@@ -11,7 +11,7 @@ Think of this review as a static health check, not a compiler or a bug hunt.
 - **What it doesn't do:** It does **not** compile C++, launch Unreal Editor, run tests, or prove that a plugin is bug-free or safe. It cannot find logic bugs, runtime crashes, or gameplay issues.
 - **What it does:** It looks for patterns that commonly indicate **hard-to-maintain, brittle, or risky code**—such as unexpected binaries or build-time shell hooks, high complexity, duplicated code, missing Unreal Engine conventions, or an unmaintained repository.
 
-A high score means the codebase looks clean, idiomatic, and transparent to inspect; a low score highlights areas worth checking closely before you add a plugin to your project. For a deeper pass focused on runtime, GC, threading, and logic bugs, see the [AI Prompt: Deep Runtime & Logic Bug Review](/getting-started#ai-prompt-deep-runtime-logic-bug-review).
+A high score means the codebase looks clean, idiomatic, and transparent to inspect; a low score highlights areas worth checking closely before you add a plugin to your project. For a deeper pass focused on runtime, GC, threading, and logic bugs, see the [AI Prompt: Full Plugin Code Review](/getting-started#ai-prompt-full-plugin-code-review).
 
 ## How the Review Works
 
