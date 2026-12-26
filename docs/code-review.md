@@ -124,7 +124,7 @@ Measures structural complexity, C++/UE engineering discipline, and prototype/slo
 - **False positives & blind spots:** Small editor utilities often rely on manual in-editor testing; conversely, having an empty `Tests/` file satisfies the file-presence check without proving test depth.
 
 ### Git History Shape (`git-big-bang-commits`, `git-high-churn`)
-- **Failure called out:** `>= 85%` of total lines landed in the top 3 commits (when `totalCommits > 1`), or high deleted/added line churn (`> 1.5`).
+- **Failure called out:** `>= 85%` of total lines landed in the top 3 commits (when `totalCommits > 1`), or high deleted/added line churn (`> 0.6` when `totalCommits >= 5`).
 - **What it means for users:** Can indicate a one-shot AI dump or blind trial-and-error thrashing.
 - **How the dev can fix it:** Commit incremental, focused changes.
 - **False positives & blind spots:** Legitimate developers who develop privately and squash-commit on open-source release will trigger `git-big-bang-commits`; single-commit initial repos (`totalCommits === 1`) are not penalized.
@@ -146,7 +146,7 @@ Checks adherence to Epic's C++ and asset conventions without compiling UHT.
 - **Raw `UObject*` `UPROPERTY()` (`raw-uobject-ptr`):** UE5 prefers `TObjectPtr<T>` for `UPROPERTY` object pointers. *False positive:* Plugins intentionally targeting UE4.27 + UE5 compatibility often keep raw `UObject*`.
 - **Boolean `b` Prefix (`epic-bool-prefix`) & Non-Portable Primitives (`non-portable-primitives`):** Epic requires `b` prefixes on `bool` properties and `int32`/`uint32` instead of `unsigned int`/`long`. *False positive:* Third-party C++ interop wrappers.
 - **`.Build.cs` Hygiene (`missing-pch-usage`, `precompiled-flag`):** Omitting explicit `PCHUsage` or setting `bUsePrecompiled = true` when shipping source.
-- **`.uasset` Naming (`uasset-naming`) & `.uplugin` Engine Drift (`uplugin-engine-drift`):** Checks Allar-style prefixes (`T_`, `M_`, `MI_`, `SM_`, `BP_`, `MF_`, etc.) and flags `.uplugin` `EngineVersion` older than UE 5.2. *Blind spot:* Binary `.uasset` internals are not parsed.
+- **`.uasset` Naming (`uasset-naming`):** Checks Allar-style prefixes (`T_`, `M_`, `MI_`, `SM_`, `BP_`, `MF_`, etc.). *Blind spot:* Binary `.uasset` internals are not parsed.
 - **Formatting Drift (`clang-format-drift`):** Checks C++ formatting via `clang-format`. *False positive:* Slate's bracketed syntax (`SNew(...)`) often clashes with standard `clang-format` rules.
 - **Committed Build Artifacts (`committed-build-artifacts`):** Flags `Binaries/`, `Intermediate/`, `Saved/`, or `DerivedDataCache/` committed to git, which bloats clones and causes stale-binary crashes.
 
@@ -160,6 +160,7 @@ Evaluates whether the repository is alive, licensed, and maintained.
 - **Archived (`repo-archived`) & Fork Status (`repo-fork`):** Archived repos are read-only upstream; forks should be checked against upstream divergence.
 - **Commit Pulse (`repo-active`, `repo-stale-1y`, `repo-stale-2y`) & Releases (`has-releases`, `no-releases`):** Flags repos untouched for >1 or >2 years or without tagged releases. *False positive:* Feature-complete math/utility plugins can be stable with few commits.
 - **Maintainer Responsiveness (`responsive-maintainer`, `slow-maintainer-response`, `stale-bot-theater`, `unmerged-ue-fix-prs`, `active-forks-ahead`):** Measures median human response time on issues/PRs, bot-closed issue ratio, open PRs mentioning UE5 fixes, and forks actively ahead of upstream. *Blind spot:* Requires GitHub API access and can be skewed if maintainers handle support on Discord instead of GitHub Issues.
+- **`.uplugin` Engine Drift (`uplugin-engine-drift`):** Flags `.uplugin` `EngineVersion` older than UE 5.2.
 - **CI, Changelog, Bus Factor & OpenSSF Scorecard (`ci-present`/`ci-missing`, `changelog-present`/`changelog-missing`, `git-bus-factor`, `openssf-scorecard`):** Checks for `.github/workflows/`, `CHANGELOG.md`, single-author bus factor, and OpenSSF Scorecard score. *False positive:* Solo indie plugins normally have a bus factor of 1.
 
 ---
