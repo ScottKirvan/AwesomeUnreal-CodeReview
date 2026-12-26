@@ -528,7 +528,7 @@ function verifyProcessCallsBlock(
   if (/\bStartInfo\b|\bnew\s+(?:System\.Diagnostics\.)?Process\s*\(/.test(block)) {
     return { ok: false, verifiedCount: 0 };
   }
-  if (allowedArgsIdent && new RegExp(`\\b${allowedArgsIdent}\\s*=(?!=)`).test(block)) {
+  if (allowedArgsIdent && new RegExp(`\\b${allowedArgsIdent}\\s*\\+?=(?!=)`).test(block)) {
     return { ok: false, verifiedCount: 0 };
   }
 
@@ -570,14 +570,14 @@ function verifyProcessCallsBlock(
 
     if (varName) {
       // Reject reassignment of the ProcessStartInfo variable after its declaration
-      const varReassignRe = new RegExp(`(?<!(?:var|ProcessStartInfo)\\s+)\\b${varName}\\s*=(?!=)`, 'g');
+      const varReassignRe = new RegExp(`(?<!(?:var|ProcessStartInfo)\\s+)\\b${varName}\\s*\\+?=(?!=)`, 'g');
       if (varReassignRe.test(block)) return { ok: false, verifiedCount: 0 };
 
-      const fnAssigns = [...block.matchAll(new RegExp(`\\b${varName}\\s*\\.\\s*FileName\\s*=\\s*([^;]+);`, 'g'))];
+      const fnAssigns = [...block.matchAll(new RegExp(`\\b${varName}\\s*\\.\\s*FileName\\s*\\+?=(?!=)\\s*([^;]+);`, 'g'))];
       if (fnAssigns.length > 1 || (fnAssigns.length === 1 && fileNameExpr)) return { ok: false, verifiedCount: 0 };
       if (fnAssigns.length === 1) fileNameExpr = fnAssigns[0][1];
 
-      const argAssigns = [...block.matchAll(new RegExp(`\\b${varName}\\s*\\.\\s*Arguments\\s*=\\s*([^;]+);`, 'g'))];
+      const argAssigns = [...block.matchAll(new RegExp(`\\b${varName}\\s*\\.\\s*Arguments\\s*\\+?=(?!=)\\s*([^;]+);`, 'g'))];
       if (argAssigns.length > 1 || (argAssigns.length === 1 && argsExpr)) return { ok: false, verifiedCount: 0 };
       if (argAssigns.length === 1) argsExpr = argAssigns[0][1];
     }
