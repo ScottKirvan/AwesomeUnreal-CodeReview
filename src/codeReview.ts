@@ -93,7 +93,7 @@ const BUILD_CS_CAPABILITIES: Array<{
   severity?: CodeReviewSeverity;
 }> = [
   {
-    re: /\b(?:System\.Diagnostics\.Process|ProcessStartInfo|Process\.Start)\b/,
+    re: /\b(?:System\.Diagnostics\.Process|ProcessStartInfo|Process\.Start|StartInfo|new\s+(?:System\.Diagnostics\.)?Process\s*\()\b/,
     rule: 'buildcs-process-spawn',
     label: 'Process execution in Build.cs',
     penalty: 35,
@@ -525,7 +525,10 @@ function verifyProcessCallsBlock(
   block: string,
   allowedArgsIdent?: string,
 ): { ok: boolean; verifiedCount: number } {
-  if (/\bStartInfo\s*\.\s*(?:FileName|Arguments)\b/.test(block)) {
+  if (/\bStartInfo\b|\bnew\s+(?:System\.Diagnostics\.)?Process\s*\(/.test(block)) {
+    return { ok: false, verifiedCount: 0 };
+  }
+  if (allowedArgsIdent && new RegExp(`\\b${allowedArgsIdent}\\s*=(?!=)`).test(block)) {
     return { ok: false, verifiedCount: 0 };
   }
 
@@ -557,21 +560,26 @@ function verifyProcessCallsBlock(
     if (block[cursor] === '{') {
       const init = extractBalanced(block, cursor, '{', '}');
       if (!init) return { ok: false, verifiedCount: 0 };
-      const fnMatch = /\bFileName\s*=\s*([^,;]+)/.exec(init.body);
-      if (fnMatch) fileNameExpr = fnMatch[1];
-      const argMatch = /\bArguments\s*=\s*([^,;]+)/.exec(init.body);
-      if (argMatch) argsExpr = argMatch[1];
+      const fnMatches = [...init.body.matchAll(/\bFileName\s*=\s*([^,;]+)/g)];
+      if (fnMatches.length > 1 || (fnMatches.length === 1 && fileNameExpr)) return { ok: false, verifiedCount: 0 };
+      if (fnMatches.length === 1) fileNameExpr = fnMatches[0][1];
+      const argMatches = [...init.body.matchAll(/\bArguments\s*=\s*([^,;]+)/g)];
+      if (argMatches.length > 1 || (argMatches.length === 1 && argsExpr)) return { ok: false, verifiedCount: 0 };
+      if (argMatches.length === 1) argsExpr = argMatches[0][1];
     }
 
     if (varName) {
-      if (!fileNameExpr) {
-        const assignFn = new RegExp(`\\b${varName}\\s*\\.\\s*FileName\\s*=\\s*([^;]+);`).exec(block);
-        if (assignFn) fileNameExpr = assignFn[1];
-      }
-      if (!argsExpr) {
-        const assignArgs = new RegExp(`\\b${varName}\\s*\\.\\s*Arguments\\s*=\\s*([^;]+);`).exec(block);
-        if (assignArgs) argsExpr = assignArgs[1];
-      }
+      // Reject reassignment of the ProcessStartInfo variable after its declaration
+      const varReassignRe = new RegExp(`(?<!(?:var|ProcessStartInfo)\\s+)\\b${varName}\\s*=(?!=)`, 'g');
+      if (varReassignRe.test(block)) return { ok: false, verifiedCount: 0 };
+
+      const fnAssigns = [...block.matchAll(new RegExp(`\\b${varName}\\s*\\.\\s*FileName\\s*=\\s*([^;]+);`, 'g'))];
+      if (fnAssigns.length > 1 || (fnAssigns.length === 1 && fileNameExpr)) return { ok: false, verifiedCount: 0 };
+      if (fnAssigns.length === 1) fileNameExpr = fnAssigns[0][1];
+
+      const argAssigns = [...block.matchAll(new RegExp(`\\b${varName}\\s*\\.\\s*Arguments\\s*=\\s*([^;]+);`, 'g'))];
+      if (argAssigns.length > 1 || (argAssigns.length === 1 && argsExpr)) return { ok: false, verifiedCount: 0 };
+      if (argAssigns.length === 1) argsExpr = argAssigns[0][1];
     }
 
     if (!fileNameExpr || !isGitProgramLiteral(fileNameExpr) || !argsExpr) {
@@ -662,7 +670,7 @@ function isReadOnlyGitVersionStamp(codeOnly: string): boolean {
     remaining = remaining.slice(0, start) + remaining.slice(end);
   }
 
-  if (/\b(?:ProcessStartInfo|Process\s*\.\s*Start)\b/.test(remaining)) {
+  if (/\b(?:ProcessStartInfo|Process\s*\.\s*Start|StartInfo|new\s+(?:System\.Diagnostics\.)?Process\s*\()\b/.test(remaining)) {
     const restCheck = verifyProcessCallsBlock(remaining);
     if (!restCheck.ok) return false;
     totalVerified += restCheck.verifiedCount;
