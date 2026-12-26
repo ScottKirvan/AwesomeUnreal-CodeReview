@@ -1,4 +1,4 @@
-# CLAUDE.md — ScooterGitTemplate
+# CLAUDE.md — AwesomeUnreal-CodeReview
 
 ## Keeping This File Current
 
