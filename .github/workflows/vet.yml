@@ -343,8 +343,11 @@ jobs:
             const shortSha = (process.env.COMMIT_SHA || "").trim().slice(0, 10);
             const refInfo = [branch, shortSha].filter(Boolean).join(" @ ");
             const targetLabel = slug ? `[${slug}](${repoUrl})` : report.scope;
+            const verInfo = report.scannerVersion ? `v${report.scannerVersion}` : "";
             const heading = `## Code Review Report: ${targetLabel}${refInfo ? ` (\`${refInfo}\`)` : ""} — Overall **${report.overallScore ?? 0}/100**`;
-            const lines = [heading, ""];
+            const lines = [heading];
+            if (verInfo) lines.push(`_Scanner: AwesomeUnreal-CodeReview ${verInfo}_`);
+            lines.push("");
             if (report.slopWarning?.detected) {
               lines.push(`> **Warning — ${report.slopWarning.label}**: ${report.slopWarning.summary}`, "");
             }

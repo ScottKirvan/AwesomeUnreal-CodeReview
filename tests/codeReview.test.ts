@@ -643,6 +643,7 @@ describe('vet.yml workflow', () => {
     expect(yamlText).toContain('lizard');
     expect(yamlText).toContain('jscpd');
     expect(yamlText).toContain('unreal.clang-format');
+    expect(yamlText).toContain('scannerVersion');
     expect(yamlText).toContain('--meta /tmp/repo-meta.json --tools /tmp/tools-report.json');
   });
 
