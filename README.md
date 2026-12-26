@@ -25,4 +25,4 @@ The workflow runs in a read-only `ubuntu-latest` job (`contents: read`), posts t
 
 ## Documentation
 
-See [`docs/code-review.md`](docs/code-review.md) for the full scoring breakdown, per-check explanations, false positives/blind spots, and fork rules.
+See the [Code Review Guide](https://www.scottkirvan.com/AwesomeUnreal-CodeReview/code-review) (or [`docs/code-review.md`](docs/code-review.md)) for the full scoring breakdown, per-check explanations, false positives/blind spots, and fork rules.

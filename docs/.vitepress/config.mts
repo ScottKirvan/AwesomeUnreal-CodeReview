@@ -2,11 +2,12 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   title: "AwesomeUnreal-CodeReview",
-  description: "TODO - Replace with your project description.",
+  description: "Zero-trust static code review, supply-chain safety, UE5 style, and repo health scorer for Unreal Engine plugins.",
   base: '/AwesomeUnreal-CodeReview/',
   themeConfig: {
     nav: [
       { text: 'Home', link: '/' },
+      { text: 'Guide', link: '/code-review' },
       { text: 'GitHub', link: 'https://github.com/ScottKirvan/AwesomeUnreal-CodeReview' }
     ],
     socialLinks: [

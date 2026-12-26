@@ -3,10 +3,13 @@ layout: home
 
 hero:
   name: "AwesomeUnreal-CodeReview"
-  text: "TODO - Short project headline"
-  tagline: TODO - Replace with your project tagline.
+  text: "Static Code Review for Unreal Engine Plugins"
+  tagline: Zero-trust supply-chain safety, code quality, UE5 style, and repo health scoring — clone and run locally or in your own GitHub Actions.
   actions:
     - theme: brand
+      text: Code Review Guide
+      link: /code-review
+    - theme: alt
       text: View on GitHub
       link: https://github.com/ScottKirvan/AwesomeUnreal-CodeReview
     - theme: alt
@@ -14,17 +17,17 @@ hero:
       link: https://discord.gg/TN6XJSNK5Y
 
 features:
+  - icon: 🛡️
+    title: Supply-Chain Safety
+    details: Flags escaping symlinks, .uplugin shell hooks, unexpected binaries, dangerous C++ APIs, secrets, and known CVEs without ever invoking UBT or the Editor.
+
+  - icon: ⚙️
+    title: Code Quality & UE Style
+    details: Scores complexity, duplication, formatting, static analysis, and Unreal Engine conventions (.uplugin, Build.cs, UCLASS/GENERATED_BODY, headers) across four 0–100 buckets.
+
   - icon: 🚀
-    title: Feature One
-    details: TODO - Describe your first key feature here.
-
-  - icon: 🛠️
-    title: Feature Two
-    details: TODO - Describe your second key feature here.
-
-  - icon: 📖
-    title: Feature Three
-    details: TODO - Describe your third key feature here.
+    title: Clone & Run Anywhere
+    details: Run locally from the CLI on any plugin checkout or fork/clone the repository to run static reviews in your own GitHub Actions workflow.
 ---
 
 <!-- Begin Sponsors -->
