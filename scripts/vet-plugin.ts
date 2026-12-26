@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   AI_ATTRIBUTION_RE,
   scorePluginCheckout,
@@ -122,6 +123,23 @@ function argValue(args: string[], flag: string): string | undefined {
   return eq ? eq.slice(prefix.length) : undefined;
 }
 
+function readScannerVersion(): string | undefined {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const versionMdPath = path.join(repoRoot, 'notes', 'VERSION.md');
+  if (existsSync(versionMdPath)) {
+    const m = /^version=([^\s<]+)/m.exec(readFileSync(versionMdPath, 'utf8'));
+    if (m?.[1]) return m[1].trim();
+  }
+  const pkgPath = path.join(repoRoot, 'package.json');
+  if (existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { version?: string };
+      if (pkg.version) return pkg.version.trim();
+    } catch {}
+  }
+  return undefined;
+}
+
 function main() {
   const args = process.argv.slice(2);
   const asJson = args.includes('--json');
@@ -162,13 +180,18 @@ function main() {
 
   const files = collectFiles(targetDir);
   const report = scorePluginCheckout(files, meta);
+  const scannerVersion = readScannerVersion();
+  if (scannerVersion) {
+    report.scannerVersion = scannerVersion;
+  }
 
   if (asJson) {
     console.log(JSON.stringify(report, null, 2));
     return;
   }
 
-  console.log(`Static Vet Report (${targetDir}) — ${files.length} files scanned (Overall: ${report.overallScore ?? 0}/100)`);
+  const verSuffix = scannerVersion ? ` [v${scannerVersion}]` : '';
+  console.log(`Static Vet Report (${targetDir})${verSuffix} — ${files.length} files scanned (Overall: ${report.overallScore ?? 0}/100)`);
   if (report.slopWarning?.detected) {
     console.log(`\n[WARN] ${report.slopWarning.label}: ${report.slopWarning.summary}`);
   }
