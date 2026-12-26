@@ -863,6 +863,43 @@ describe('vet.yml workflow', () => {
       isInfo: false,
       isFail: true,
     });
+
+    // Compound += mutations -> Fail
+    expect(
+      checkBuildCs('var p = new ProcessStartInfo("git", "log");\np.Arguments += " --output=x";\nProcess.Start(p);'),
+    ).toEqual({ isInfo: false, isFail: true });
+    expect(
+      checkBuildCs('var p = new ProcessStartInfo("git", "rev-parse HEAD");\np.FileName += "/../evil";\nProcess.Start(p);'),
+    ).toEqual({ isInfo: false, isFail: true });
+
+    const compoundHelperReport = scorePluginCheckout(
+      [
+        {
+          path: 'Source/ScooterUtils/ScooterUtils.Build.cs',
+          content: `
+            using UnrealBuildTool;
+            using System.Diagnostics;
+            public class ScooterUtils : ModuleRules {
+              public ScooterUtils(ReadOnlyTargetRules Target) : base(Target) {
+                RunGit("log");
+              }
+              private static string RunGit(string arguments) {
+                arguments += " --output=x";
+                var psi = new ProcessStartInfo("git", arguments);
+                Process.Start(psi);
+                return "";
+              }
+            }
+          `,
+        },
+      ],
+      {},
+    );
+    expect(
+      compoundHelperReport.buckets
+        .find((b) => b.id === 'safety')
+        ?.findings.some((f) => f.rule === 'buildcs-process-spawn' && f.severity === 'fail'),
+    ).toBe(true);
   });
 
   it('emits docs-tooling OSV advisories as info without penalizing Safety', () => {
