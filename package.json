@@ -1,0 +1,17 @@
+{
+  "name": "awesome-unreal-code-review",
+  "version": "1.0.0",
+  "description": "Zero-trust static code review, safety, UE style, and repo health scorer for Unreal Engine plugins.",
+  "type": "module",
+  "scripts": {
+    "vet": "tsx scripts/vet-plugin.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  }
+}
