@@ -5,16 +5,16 @@
 
 ### Features
 
-* separate docs OSV advisories, git stamping info, and UE clang-format fallback ([d61dc20](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/d61dc20cd1b55d7a28cdd3c94ed33be7d97af83b))
-* separate docs OSV advisories, git stamping info, and UE clang-format fallback ([6feaef3](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/6feaef30ed8a9b495ce500e60f72cf6b16018f6a))
-* stamp scanner version on code review reports ([7a86317](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/7a863178d5b379ad799f5351389b0cfb0a4aa35f))
+* separate docs OSV advisories, git stamping info, and UE clang-format fallback ([#2](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/pull/2))
+* separate docs OSV advisories, git stamping info, and UE clang-format fallback ([#2](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/pull/2))
+* stamp scanner version on code review reports ([#6](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/pull/6))
 
 
 ### Bug Fixes
 
-* block post-creation StartInfo mutations, var reassignments, and bare StartInfo ([18ce0f4](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/18ce0f41e13b496418f52580739a354c1c4eb80c))
-* catch += compound mutations on git FileName/Arguments ([511a6e6](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/511a6e6c99497bf018faccef7cbc1fadf3d33312))
-* enforce per-call git version-stamping policy in Build.cs ([4a490a3](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/4a490a30dd62ab7397e10150e3d9725fccbcdac2))
+* block post-creation StartInfo mutations, var reassignments, and bare StartInfo ([#5](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/pull/5))
+* catch += compound mutations on git FileName/Arguments ([#7](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/pull/7))
+* enforce per-call git version-stamping policy in Build.cs ([#5](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/pull/5))
 
 ## 1.0.0 (2026-12-26)
 
