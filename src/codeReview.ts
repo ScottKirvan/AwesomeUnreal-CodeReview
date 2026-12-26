@@ -438,14 +438,237 @@ function addCheck(
   });
 }
 
+function isAllowedGitArgs(args: string): boolean {
+  const trimmed = args.trim();
+  if (!/^(?:rev-parse|describe|log)(?:\s|$)/.test(trimmed)) return false;
+  if (/[;&|><`\r\n]|\$\(/.test(trimmed)) return false;
+  if (
+    /(?:^|\s)(?:-c|--output(?:=|\s|$)|-o(?:\s|$)|--ext-diff\b|--exec-path(?:=|\s|$)|--upload-pack(?:=|\s|$)|--receive-pack(?:=|\s|$))/i.test(
+      trimmed,
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function unquotePlainCSharpString(expr: string): string | null {
+  const trimmed = expr.trim();
+  // Reject interpolated ($"..."), verbatim-interpolated ($@"..." / @$"..."), or concatenated ("a" + b) expressions
+  const m = /^"((?:[^"\\]|\\.)*)"$/.exec(trimmed);
+  if (!m) return null;
+  return m[1].replace(/\\(.)/g, '$1');
+}
+
+function extractBalanced(source: string, openIndex: number, openChar: string, closeChar: string): { body: string; endIndex: number } | null {
+  if (source[openIndex] !== openChar) return null;
+  let depth = 0;
+  let inString = false;
+  for (let i = openIndex; i < source.length; i += 1) {
+    const ch = source[i];
+    if (inString) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === openChar) depth += 1;
+    else if (ch === closeChar) {
+      depth -= 1;
+      if (depth === 0) {
+        return { body: source.slice(openIndex + 1, i), endIndex: i };
+      }
+    }
+  }
+  return null;
+}
+
+function splitTopLevelArgs(argList: string): string[] {
+  const args: string[] = [];
+  let start = 0;
+  let depth = 0;
+  let inString = false;
+  for (let i = 0; i < argList.length; i += 1) {
+    const ch = argList[i];
+    if (inString) {
+      if (ch === '\\') i += 1;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '(' || ch === '{' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === '}' || ch === ']') depth -= 1;
+    else if (ch === ',' && depth === 0) {
+      args.push(argList.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  const tail = argList.slice(start).trim();
+  if (tail) args.push(tail);
+  return args;
+}
+
+function isGitProgramLiteral(expr: string): boolean {
+  const val = unquotePlainCSharpString(expr);
+  if (!val) return false;
+  const norm = val.trim().toLowerCase();
+  return norm === 'git' || norm === 'git.exe';
+}
+
+function verifyProcessCallsBlock(
+  block: string,
+  allowedArgsIdent?: string,
+): { ok: boolean; verifiedCount: number } {
+  if (/\bStartInfo\s*\.\s*(?:FileName|Arguments)\b/.test(block)) {
+    return { ok: false, verifiedCount: 0 };
+  }
+
+  const verifiedPsiVars = new Set<string>();
+  let verifiedCount = 0;
+
+  // 1. Inspect every `new ProcessStartInfo(...)` / `new ProcessStartInfo { ... }`
+  const psiRe = /(?:(?:var|ProcessStartInfo)\s+([A-Za-z_]\w*)\s*=\s*)?new\s+(?:System\.Diagnostics\.)?ProcessStartInfo\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = psiRe.exec(block)) !== null) {
+    const varName = m[1];
+    let cursor = m.index + m[0].length;
+    while (cursor < block.length && /\s/.test(block[cursor])) cursor += 1;
+
+    let fileNameExpr: string | null = null;
+    let argsExpr: string | null = null;
+
+    if (block[cursor] === '(') {
+      const paren = extractBalanced(block, cursor, '(', ')');
+      if (!paren) return { ok: false, verifiedCount: 0 };
+      const ctorArgs = splitTopLevelArgs(paren.body);
+      if (ctorArgs.length >= 1) fileNameExpr = ctorArgs[0];
+      if (ctorArgs.length >= 2) argsExpr = ctorArgs[1];
+      if (ctorArgs.length > 2) return { ok: false, verifiedCount: 0 };
+      cursor = paren.endIndex + 1;
+      while (cursor < block.length && /\s/.test(block[cursor])) cursor += 1;
+    }
+
+    if (block[cursor] === '{') {
+      const init = extractBalanced(block, cursor, '{', '}');
+      if (!init) return { ok: false, verifiedCount: 0 };
+      const fnMatch = /\bFileName\s*=\s*([^,;]+)/.exec(init.body);
+      if (fnMatch) fileNameExpr = fnMatch[1];
+      const argMatch = /\bArguments\s*=\s*([^,;]+)/.exec(init.body);
+      if (argMatch) argsExpr = argMatch[1];
+    }
+
+    if (varName) {
+      if (!fileNameExpr) {
+        const assignFn = new RegExp(`\\b${varName}\\s*\\.\\s*FileName\\s*=\\s*([^;]+);`).exec(block);
+        if (assignFn) fileNameExpr = assignFn[1];
+      }
+      if (!argsExpr) {
+        const assignArgs = new RegExp(`\\b${varName}\\s*\\.\\s*Arguments\\s*=\\s*([^;]+);`).exec(block);
+        if (assignArgs) argsExpr = assignArgs[1];
+      }
+    }
+
+    if (!fileNameExpr || !isGitProgramLiteral(fileNameExpr) || !argsExpr) {
+      return { ok: false, verifiedCount: 0 };
+    }
+    if (allowedArgsIdent && argsExpr.trim() === allowedArgsIdent) {
+      verifiedCount += 1;
+    } else {
+      const literalArgs = unquotePlainCSharpString(argsExpr);
+      if (!literalArgs || !isAllowedGitArgs(literalArgs)) {
+        return { ok: false, verifiedCount: 0 };
+      }
+      verifiedCount += 1;
+    }
+    if (varName) verifiedPsiVars.add(varName);
+  }
+
+  // 2. Inspect every `Process.Start(...)`
+  const startRe = /\b(?:System\.Diagnostics\.)?Process\s*\.\s*Start\s*\(/g;
+  while ((m = startRe.exec(block)) !== null) {
+    const paren = extractBalanced(block, m.index + m[0].length - 1, '(', ')');
+    if (!paren) return { ok: false, verifiedCount: 0 };
+    const callArgs = splitTopLevelArgs(paren.body);
+    if (callArgs.length === 1) {
+      if (!verifiedPsiVars.has(callArgs[0])) {
+        return { ok: false, verifiedCount: 0 };
+      }
+      verifiedCount += 1;
+    } else if (callArgs.length === 2) {
+      if (!isGitProgramLiteral(callArgs[0])) return { ok: false, verifiedCount: 0 };
+      if (allowedArgsIdent && callArgs[1].trim() === allowedArgsIdent) {
+        verifiedCount += 1;
+      } else {
+        const literalArgs = unquotePlainCSharpString(callArgs[1]);
+        if (!literalArgs || !isAllowedGitArgs(literalArgs)) {
+          return { ok: false, verifiedCount: 0 };
+        }
+        verifiedCount += 1;
+      }
+    } else {
+      return { ok: false, verifiedCount: 0 };
+    }
+  }
+
+  return { ok: verifiedCount > 0, verifiedCount };
+}
+
 function isReadOnlyGitVersionStamp(codeOnly: string): boolean {
-  if (/\b(?:cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh|bash|sh)\b/i.test(codeOnly)) return false;
-  if (/(?:&&|\|\||[|>])/.test(codeOnly)) return false;
-  const targets = [...codeOnly.matchAll(/(?:FileName\s*=\s*|Process\.Start\s*\(\s*)"([^"]+)"/g)].map((m) =>
-    m[1].trim().toLowerCase(),
-  );
-  if (targets.length === 0 || targets.some((t) => t !== 'git' && t !== 'git.exe')) return false;
-  return /\b(?:rev-parse|describe|log|status|branch|tag)\b/.test(codeOnly);
+  let remaining = codeOnly;
+  let totalVerified = 0;
+
+  // Allow a dedicated single-purpose helper like `RunGit(string arguments)` if every call passes safe git literal args
+  const helperRe =
+    /(?:^|\n)\s*(?:(?:private|public|internal|protected|static|readonly)\s+)*(?:string|void|bool|int)\s+([A-Za-z_]\w*)\s*\(\s*string\s+([A-Za-z_]\w*)(?:\s*,[^)]*)?\)\s*\{/g;
+  const helpersToStrip: Array<{ start: number; end: number }> = [];
+  let hm: RegExpExecArray | null;
+  while ((hm = helperRe.exec(codeOnly)) !== null) {
+    const helperName = hm[1];
+    const paramName = hm[2];
+    const openBraceIdx = hm.index + hm[0].length - 1;
+    const body = extractBalanced(codeOnly, openBraceIdx, '{', '}');
+    if (!body) continue;
+    if (!/\b(?:ProcessStartInfo|Process\s*\.\s*Start)\b/.test(body.body)) continue;
+
+    const check = verifyProcessCallsBlock(body.body, paramName);
+    if (!check.ok) return false;
+
+    const outsideHelper = codeOnly.slice(0, hm.index) + codeOnly.slice(body.endIndex + 1);
+    const callRe = new RegExp(`\\b${helperName}\\s*\\(`, 'g');
+    let cm: RegExpExecArray | null;
+    let calls = 0;
+    while ((cm = callRe.exec(outsideHelper)) !== null) {
+      const callParen = extractBalanced(outsideHelper, cm.index + cm[0].length - 1, '(', ')');
+      if (!callParen) return false;
+      const callArgs = splitTopLevelArgs(callParen.body);
+      if (callArgs.length < 1) return false;
+      const literalArgs = unquotePlainCSharpString(callArgs[0]);
+      if (!literalArgs || !isAllowedGitArgs(literalArgs)) return false;
+      calls += 1;
+    }
+    if (calls === 0) return false;
+    totalVerified += check.verifiedCount;
+    helpersToStrip.push({ start: hm.index, end: body.endIndex + 1 });
+  }
+
+  for (let i = helpersToStrip.length - 1; i >= 0; i -= 1) {
+    const { start, end } = helpersToStrip[i];
+    remaining = remaining.slice(0, start) + remaining.slice(end);
+  }
+
+  if (/\b(?:ProcessStartInfo|Process\s*\.\s*Start)\b/.test(remaining)) {
+    const restCheck = verifyProcessCallsBlock(remaining);
+    if (!restCheck.ok) return false;
+    totalVerified += restCheck.verifiedCount;
+  }
+
+  return totalVerified > 0;
 }
 
 function scanBuildCsContent(content: string, filePath: string, findings: CodeReviewFinding[]) {
