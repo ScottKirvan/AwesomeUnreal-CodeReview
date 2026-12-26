@@ -1,8 +1,17 @@
 # Code Review & Plugin Vetting Guide
 
-::: warning Disclaimer — For Information & Entertainment Only
-All automated code reviews, scores, AI-agent indicators, and warnings on Awesome Unreal are provided **for informational and entertainment purposes only**. They make **no claim, warranty, or guarantee of fitness, merchantability, correctness, or safety**. Automated static analysis has blind spots, false positives, and false negatives. **Use any third-party plugin entirely at your own risk**—inspect the source code yourself before compiling or running it. If something breaks, leaks data, or nukes your project, **that is on you, not us—we know nothing.**
+::: warning Disclaimer — For Informational Purposes Only
+All automated code reviews, scores, AI-agent indicators, and warnings are provided **for informational purposes only**. They make **no claim, warranty, or guarantee of fitness, merchantability, correctness, or safety**. Automated static analysis has blind spots, false positives, and false negatives. **Use any third-party plugin at your own risk** and inspect the source code yourself before compiling or running it.
 :::
+
+## What This Review Does (and Doesn't) Score
+
+Think of this review as a static health check, not a compiler or a bug hunt.
+
+- **What it doesn't do:** It does **not** compile C++, launch Unreal Editor, run tests, or prove that a plugin is bug-free or safe. It cannot find logic bugs, runtime crashes, or gameplay issues.
+- **What it does:** It looks for patterns that commonly indicate **hard-to-maintain, brittle, or risky code**—such as unexpected binaries or build-time shell hooks, high complexity, duplicated code, missing Unreal Engine conventions, or an unmaintained repository.
+
+A high score means the codebase looks clean, idiomatic, and transparent to inspect; a low score highlights areas worth checking closely before you add a plugin to your project.
 
 ## How the Review Works
 
