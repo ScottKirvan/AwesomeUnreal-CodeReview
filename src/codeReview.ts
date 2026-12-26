@@ -28,6 +28,8 @@ export interface ExternalToolResults {
   gitleaksDetails?: string[];
   osvVulns?: number;
   osvDetails?: string[];
+  osvDocsVulns?: number;
+  osvDocsDetails?: string[];
   clangFormatIssues?: number;
   clangFormatDetails?: string[];
   cppcheckIssues?: number;
@@ -436,11 +438,34 @@ function addCheck(
   });
 }
 
+function isReadOnlyGitVersionStamp(codeOnly: string): boolean {
+  if (/\b(?:cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh|bash|sh)\b/i.test(codeOnly)) return false;
+  if (/(?:&&|\|\||[|>])/.test(codeOnly)) return false;
+  const targets = [...codeOnly.matchAll(/(?:FileName\s*=\s*|Process\.Start\s*\(\s*)"([^"]+)"/g)].map((m) =>
+    m[1].trim().toLowerCase(),
+  );
+  if (targets.length === 0 || targets.some((t) => t !== 'git' && t !== 'git.exe')) return false;
+  return /\b(?:rev-parse|describe|log|status|branch|tag)\b/.test(codeOnly);
+}
+
 function scanBuildCsContent(content: string, filePath: string, findings: CodeReviewFinding[]) {
   const codeOnly = stripComments(content);
   for (const cap of BUILD_CS_CAPABILITIES) {
     if (cap.re.test(codeOnly)) {
       const hit = findLineMatch(codeOnly, cap.re);
+      if (cap.rule === 'buildcs-process-spawn' && isReadOnlyGitVersionStamp(codeOnly)) {
+        addCheck(
+          findings,
+          'safety',
+          'info',
+          'buildcs-git-version-stamp',
+          'Read-only git version/commit stamping in Build.cs.',
+          0,
+          0,
+          hit ? `${filePath}:${hit}` : filePath,
+        );
+        continue;
+      }
       addCheck(
         findings,
         'safety',
@@ -1262,6 +1287,19 @@ export function scorePluginCheckout(
           30,
         );
       }
+    }
+    if (typeof tools.osvDocsVulns === 'number' && tools.osvDocsVulns > 0) {
+      const osvDocsEv = tools.osvDocsDetails?.length ? tools.osvDocsDetails.join(', ') : undefined;
+      addCheck(
+        findings,
+        'safety',
+        'info',
+        'osv-docs-tooling',
+        `OSV-Scanner found ${tools.osvDocsVulns} advisory(ies) in docs tooling lockfile(s) (not shipped with plugin).`,
+        0,
+        0,
+        osvDocsEv,
+      );
     }
     if (typeof tools.clangFormatIssues === 'number') {
       const cfEv = tools.clangFormatDetails?.length ? tools.clangFormatDetails.join(', ') : undefined;

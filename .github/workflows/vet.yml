@@ -117,7 +117,11 @@ jobs:
           if [ -n "$UPLUGIN_FILE" ]; then
             SCAN_ROOT="$(dirname "$UPLUGIN_FILE")"
           fi
-          find "$SCAN_ROOT" -type f \( -name "*.h" -o -name "*.cpp" \) -print0 | xargs -0 -r clang-format --dry-run > /tmp/clang-format.txt 2>&1 || true
+          CF_STYLE_ARG="--style=file"
+          if ! find "$SCAN_ROOT" /tmp/vet-target -maxdepth 3 \( -name ".clang-format" -o -name "_clang-format" \) -print -quit | grep -q .; then
+            CF_STYLE_ARG="--style=file:${{ github.workspace }}/scanner/config/unreal.clang-format"
+          fi
+          find "$SCAN_ROOT" -type f \( -name "*.h" -o -name "*.cpp" \) -print0 | xargs -0 -r clang-format "$CF_STYLE_ARG" --dry-run > /tmp/clang-format.txt 2>&1 || true
           CF_ISSUES=$(grep -c "warning:" /tmp/clang-format.txt || true)
           CPP_FILES=$(find "$SCAN_ROOT" -type f \( -name "*.cpp" -o -name "*.c" -o -name "*.cc" \))
           if [ -n "$CPP_FILES" ]; then
@@ -133,11 +137,52 @@ jobs:
           jscpd "$SCAN_ROOT" --reporters json --output /tmp/jscpd-out --silent || true
           OSV_VULNS=""
           OSV_DETAILS_JSON="[]"
+          OSV_DOCS_VULNS=""
+          OSV_DOCS_DETAILS_JSON="[]"
           if curl -sSLf https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64 -o /tmp/osv-scanner 2>/dev/null; then
             chmod +x /tmp/osv-scanner
             /tmp/osv-scanner --format json -r "$SCAN_ROOT" > /tmp/osv-raw.json 2>/dev/null || true
-            OSV_VULNS=$(node -e 'const fs=require("fs");try{const j=JSON.parse(fs.readFileSync("/tmp/osv-raw.json","utf8"));console.log((j.results||[]).reduce((s,r)=>s+(r.packages||[]).reduce((a,p)=>a+(p.vulnerabilities||[]).length,0),0))}catch{console.log(0)}')
-            OSV_DETAILS_JSON=$(node -e 'const fs=require("fs");try{const j=JSON.parse(fs.readFileSync("/tmp/osv-raw.json","utf8"));const out=[];for(const r of j.results||[]){const src=(r.source?.path||"").replace(/^\/tmp\/vet-target\//,"");for(const p of r.packages||[]){for(const v of p.vulnerabilities||[]){out.push(`${p.package?.name||"pkg"}@${p.package?.version||"?"} (${v.id})${src?" ["+src+"]":""}`);}}}console.log(JSON.stringify(out.slice(0,6)))}catch{console.log("[]")}')
+            eval "$(node -e '
+              const fs = require("fs");
+              const path = require("path");
+              const DOCS_DIR_RE = /(?:^|\/)(?:docs|documentation|website|site)\//i;
+              const JS_LOCK_RE = /(?:^|\/)(?:package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
+              const DOCS_FRAMEWORKS = new Set(["vitepress", "docusaurus", "@docusaurus/core", "astro", "nextra", "docsify", "vuepress", "gitbook"]);
+              const isDocsLockfile = (rawPath) => {
+                const rel = (rawPath || "").replace(/^\/tmp\/vet-target\//, "");
+                if (!DOCS_DIR_RE.test(rel) || !JS_LOCK_RE.test(rel)) return false;
+                try {
+                  const pkgPath = path.join(path.dirname(rawPath), "package.json");
+                  if (!fs.existsSync(pkgPath)) return false;
+                  const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+                  const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+                  return Object.keys(deps).some((k) => DOCS_FRAMEWORKS.has(k));
+                } catch {
+                  return false;
+                }
+              };
+              let shipCount = 0, docsCount = 0;
+              const shipDetails = [], docsDetails = [];
+              try {
+                const j = JSON.parse(fs.readFileSync("/tmp/osv-raw.json", "utf8"));
+                for (const r of j.results || []) {
+                  const rawSrc = r.source?.path || "";
+                  const src = rawSrc.replace(/^\/tmp\/vet-target\//, "");
+                  const isDocs = isDocsLockfile(rawSrc);
+                  for (const p of r.packages || []) {
+                    for (const v of p.vulnerabilities || []) {
+                      const entry = `${p.package?.name || "pkg"}@${p.package?.version || "?"} (${v.id})${src ? " [" + src + "]" : ""}`;
+                      if (isDocs) { docsCount++; docsDetails.push(entry); }
+                      else { shipCount++; shipDetails.push(entry); }
+                    }
+                  }
+                }
+              } catch {}
+              console.log(`OSV_VULNS=${shipCount}`);
+              console.log(`OSV_DETAILS_JSON=${JSON.stringify(JSON.stringify(shipDetails.slice(0, 6)))}`);
+              console.log(`OSV_DOCS_VULNS=${docsCount}`);
+              console.log(`OSV_DOCS_DETAILS_JSON=${JSON.stringify(JSON.stringify(docsDetails.slice(0, 6)))}`);
+            ')"
           fi
           SC_SCORE=""
           if curl -sSLf https://github.com/ossf/scorecard/releases/download/v5.7.0/scorecard_linux_amd64 -o /tmp/scorecard 2>/dev/null; then
@@ -146,7 +191,7 @@ jobs:
             SC_SCORE=$(GITHUB_AUTH_TOKEN="$GITHUB_AUTH_TOKEN" /tmp/scorecard --repo="$REPO_SLUG" --format=json 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{try{const j=JSON.parse(d);if(typeof j.score==="number")console.log(j.score)}catch{}})' || true)
           fi
 
-          export CF_ISSUES CPP_ISSUES LIZ_COMPLEX OSV_VULNS OSV_DETAILS_JSON SC_SCORE
+          export CF_ISSUES CPP_ISSUES LIZ_COMPLEX OSV_VULNS OSV_DETAILS_JSON OSV_DOCS_VULNS OSV_DOCS_DETAILS_JSON SC_SCORE
           node --input-type=module -e '
             import fs from "node:fs";
             const stripRoot = (s) => s.replace(/\/tmp\/vet-target\//g, "");
@@ -212,6 +257,13 @@ jobs:
               try {
                 const det = JSON.parse(process.env.OSV_DETAILS_JSON);
                 if (Array.isArray(det) && det.length > 0) out.osvDetails = det;
+              } catch {}
+            }
+            if (process.env.OSV_DOCS_VULNS !== "") out.osvDocsVulns = Number(process.env.OSV_DOCS_VULNS);
+            if (process.env.OSV_DOCS_DETAILS_JSON) {
+              try {
+                const det = JSON.parse(process.env.OSV_DOCS_DETAILS_JSON);
+                if (Array.isArray(det) && det.length > 0) out.osvDocsDetails = det;
               } catch {}
             }
             if (process.env.SC_SCORE !== "") out.scorecardScore = Number(process.env.SC_SCORE);
