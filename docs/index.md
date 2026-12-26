@@ -7,6 +7,9 @@ hero:
   tagline: Zero-trust supply-chain safety, code quality, UE5 style, and repo health scoring — clone and run locally or in your own GitHub Actions.
   actions:
     - theme: brand
+      text: Install & Use
+      link: /getting-started
+    - theme: alt
       text: Code Review Guide
       link: /code-review
     - theme: alt

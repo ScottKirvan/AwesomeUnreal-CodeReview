@@ -7,8 +7,18 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: 'Home', link: '/' },
+      { text: 'Install & Use', link: '/getting-started' },
       { text: 'Guide', link: '/code-review' },
       { text: 'GitHub', link: 'https://github.com/ScottKirvan/AwesomeUnreal-CodeReview' }
+    ],
+    sidebar: [
+      {
+        text: 'Documentation',
+        items: [
+          { text: 'Install & Use', link: '/getting-started' },
+          { text: 'Code Review Guide', link: '/code-review' }
+        ]
+      }
     ],
     socialLinks: [
       { icon: 'github', link: 'https://github.com/ScottKirvan/AwesomeUnreal-CodeReview' },
