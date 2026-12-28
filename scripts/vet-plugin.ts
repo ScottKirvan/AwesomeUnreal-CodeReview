@@ -11,7 +11,7 @@ import {
   type GitHistoryMetrics,
 } from '../src/codeReview.js';
 
-const TEXT_EXT_RE = /\.(?:uplugin|cs|h|hpp|cpp|inl|md|ya?ml|json)$/i;
+const TEXT_EXT_RE = /\.(?:uplugin|uproject|cs|h|hpp|cpp|inl|md|ya?ml|json)$/i;
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.astro', 'dist']);
 
 function collectFiles(rootDir: string, currentDir = rootDir, out: CheckoutFile[] = []): CheckoutFile[] {

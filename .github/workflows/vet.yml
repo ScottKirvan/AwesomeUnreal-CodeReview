@@ -134,7 +134,7 @@ jobs:
           lizard -C 15 -w "$SCAN_ROOT" > /tmp/lizard.txt 2>/dev/null || true
           LIZ_COMPLEX=$(grep -c ": warning:" /tmp/lizard.txt || true)
           mkdir -p /tmp/jscpd-out
-          jscpd "$SCAN_ROOT" --reporters json --output /tmp/jscpd-out --silent || true
+          jscpd "$SCAN_ROOT" --ignore "**/docs/**,**/documentation/**,**/website/**,**/site/**,**/.github/**,**/node_modules/**" --reporters json --output /tmp/jscpd-out --silent || true
           OSV_VULNS=""
           OSV_DETAILS_JSON="[]"
           OSV_DOCS_VULNS=""
