@@ -642,6 +642,7 @@ describe('vet.yml workflow', () => {
     expect(yamlText).toContain('--suppress=unknownMacro');
     expect(yamlText).toContain('lizard');
     expect(yamlText).toContain('jscpd');
+    expect(yamlText).toContain('--ignore "**/docs/**');
     expect(yamlText).toContain('unreal.clang-format');
     expect(yamlText).toContain('scannerVersion');
     expect(yamlText).toContain('--meta /tmp/repo-meta.json --tools /tmp/tools-report.json');
