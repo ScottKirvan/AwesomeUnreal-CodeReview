@@ -5,7 +5,7 @@
 
 ### Bug Fixes
 
-* collect .uproject manifests and ignore docs/workflows in jscpd ([e711030](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/e711030ac6e8d16282b5631e71f8012c4a1d13f3))
+* collect .uproject manifests and ignore docs/workflows in jscpd ([#8](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/pull/8))
 
 ## [1.1.0](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/compare/v1.0.0...v1.1.0) (2026-12-26)
 
