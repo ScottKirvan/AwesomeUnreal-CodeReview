@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/compare/v1.1.0...v1.1.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* collect .uproject manifests and ignore docs/workflows in jscpd ([e711030](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/e711030ac6e8d16282b5631e71f8012c4a1d13f3))
+
 ## [1.1.0](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/compare/v1.0.0...v1.1.0) (2026-12-26)
 
 
