@@ -711,6 +711,33 @@ function scanBuildCsContent(content: string, filePath: string, findings: CodeRev
   }
 }
 
+function detectOsiLicenseFromFiles(files: CheckoutFile[]): string | undefined {
+  for (const f of files) {
+    const norm = f.path.replace(/\\/g, '/');
+    if (!/^(?:LICENSE|COPYING)(?:\.(?:md|txt))?$/i.test(norm) || !f.content) continue;
+    const text = f.content.replace(/\s+/g, ' ');
+    if (
+      /Permission is hereby granted, free of charge, to any person obtaining a copy/i.test(text) &&
+      /THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND/i.test(text)
+    ) {
+      return 'MIT';
+    }
+    if (/Apache License/i.test(text) && /Version 2\.0, January 2004/i.test(text)) {
+      return 'Apache-2.0';
+    }
+    if (/Permission to use, copy, modify, and\/or distribute this software for any purpose with or without fee is hereby granted/i.test(text)) {
+      return 'ISC';
+    }
+    if (/Redistribution and use in source and binary forms, with or without modification/i.test(text)) {
+      return /Neither the name of/i.test(text) ? 'BSD-3-Clause' : 'BSD-2-Clause';
+    }
+    if (/This is free and unencumbered software released into the public domain/i.test(text)) {
+      return 'Unlicense';
+    }
+  }
+  return undefined;
+}
+
 function evaluateRepoHealthFromMeta(
   meta: CheckoutMeta,
   treePaths: string[],
@@ -1589,7 +1616,10 @@ export function scorePluginCheckout(
     }
   }
 
-  evaluateRepoHealthFromMeta(meta, allTreePaths, findings, true);
+  const detectedLicense =
+    !meta.license || meta.license === 'NOASSERTION' ? detectOsiLicenseFromFiles(files) : undefined;
+  const healthMeta = detectedLicense ? { ...meta, license: detectedLicense } : meta;
+  evaluateRepoHealthFromMeta(healthMeta, allTreePaths, findings, true);
 
   const buckets = finalizeBuckets(findings);
   const slopWarning = detectAiSlopWarning(buckets, meta);
