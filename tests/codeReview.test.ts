@@ -643,6 +643,8 @@ describe('vet.yml workflow', () => {
     expect(yamlText).toContain('lizard');
     expect(yamlText).toContain('jscpd');
     expect(yamlText).toContain('--ignore "**/docs/**');
+    expect(yamlText).toContain('**/ThirdParty/**');
+    expect(yamlText).toContain('-not -path "*/ThirdParty/*"');
     expect(yamlText).toContain('unreal.clang-format');
     expect(yamlText).toContain('scannerVersion');
     expect(yamlText).toContain('--meta /tmp/repo-meta.json --tools /tmp/tools-report.json');
@@ -919,5 +921,25 @@ describe('vet.yml workflow', () => {
     const docsFinding = safety?.findings.find((f) => f.rule === 'osv-docs-tooling');
     expect(docsFinding?.severity).toBe('info');
     expect(docsFinding?.evidence).toContain('docs/package-lock.json');
+  });
+
+  it('excludes ThirdParty/ C++ files from Style and Quality checks while still scanning them for Safety', () => {
+    const bigThirdPartyBody = Array.from({ length: 1510 }, (_, i) => `int x${i} = ${i};`).join('\n');
+    const report = scorePluginCheckout(
+      [
+        { path: 'MyPlugin.uplugin', content: JSON.stringify({ FriendlyName: 'MyPlugin', EngineVersion: '5.6.0' }) },
+        { path: 'Source/MyPlugin/MyPlugin.Build.cs', content: 'public class MyPlugin : ModuleRules { public MyPlugin(ReadOnlyTargetRules T) : base(T) { PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs; } }' },
+        { path: 'Source/MyPlugin/Public/MyClass.h', content: '#pragma once\n#include "CoreMinimal.h"\n' },
+        { path: 'Source/MyPlugin/Tests/MyTest.cpp', content: 'IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMyTest, "My", EAutomationTestFlags::EditorContext)\n' },
+        { path: 'Source/ThirdParty/VendorLib/vendor.h', content: 'unsigned int v = 1;\n' },
+        { path: 'Source/ThirdParty/VendorLib/vendor.cpp', content: `${bigThirdPartyBody}\ntry { system("id"); } catch (...) {}\n` },
+      ],
+      {},
+    );
+    expect(report.buckets.find((b) => b.id === 'style')?.score).toBe(100);
+    expect(report.buckets.find((b) => b.id === 'quality')?.score).toBe(100);
+    expect(
+      report.buckets.find((b) => b.id === 'safety')?.findings.some((f) => f.rule === 'cpp-process-exec'),
+    ).toBe(true);
   });
 });
