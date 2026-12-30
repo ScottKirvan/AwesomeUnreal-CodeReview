@@ -1232,8 +1232,9 @@ export function scorePluginCheckout(
     }
 
     if (/\.(?:h|hpp|cpp|inl)$/i.test(normPath)) {
+      const isThirdParty = THIRD_PARTY_PATH_RE.test(normPath);
       const lineCount = content.split(/\r?\n/).length;
-      if (lineCount > 1500) {
+      if (!isThirdParty && lineCount > 1500) {
         monolithicFiles.push({ path: normPath, lines: lineCount });
       }
       const codeOnly = stripComments(content);
@@ -1258,53 +1259,55 @@ export function scorePluginCheckout(
         }
       }
 
-      if (/\.h$/i.test(normPath)) {
-        if (!/#pragma\s+once/.test(codeOnly)) {
-          missingPragmaOnceCount += 1;
-        }
-        const genMatch = codeOnly.match(/#include\s+"[^"]+\.generated\.h"/);
-        if (genMatch && genMatch.index !== undefined) {
-          const afterGen = codeOnly.slice(genMatch.index + genMatch[0].length);
-          if (/#include\s+/.test(afterGen)) {
-            generatedHeaderOrderCount += 1;
+      if (!isThirdParty) {
+        if (/\.h$/i.test(normPath)) {
+          if (!/#pragma\s+once/.test(codeOnly)) {
+            missingPragmaOnceCount += 1;
+          }
+          const genMatch = codeOnly.match(/#include\s+"[^"]+\.generated\.h"/);
+          if (genMatch && genMatch.index !== undefined) {
+            const afterGen = codeOnly.slice(genMatch.index + genMatch[0].length);
+            if (/#include\s+/.test(afterGen)) {
+              generatedHeaderOrderCount += 1;
+            }
+          }
+          if (/#include\s+"Engine\.h"/.test(codeOnly)) {
+            engineHeaderIncludeCount += 1;
+          }
+          const rawPtrHits = codeOnly.match(/UPROPERTY\([^)]*\)[\s\S]{0,120}\bU[A-Z][A-Za-z0-9_]*\s*\*/g);
+          if (rawPtrHits) {
+            rawUObjectPtrCount += rawPtrHits.length;
+          }
+          const badBools = codeOnly.match(/UPROPERTY\([^)]*\)[\s\S]{0,120}\bbool\s+(?!b[A-Z])[a-zA-Z_][a-zA-Z0-9_]*/g);
+          if (badBools) {
+            badBoolNameCount += badBools.length;
           }
         }
-        if (/#include\s+"Engine\.h"/.test(codeOnly)) {
-          engineHeaderIncludeCount += 1;
-        }
-        const rawPtrHits = codeOnly.match(/UPROPERTY\([^)]*\)[\s\S]{0,120}\bU[A-Z][A-Za-z0-9_]*\s*\*/g);
-        if (rawPtrHits) {
-          rawUObjectPtrCount += rawPtrHits.length;
-        }
-        const badBools = codeOnly.match(/UPROPERTY\([^)]*\)[\s\S]{0,120}\bbool\s+(?!b[A-Z])[a-zA-Z_][a-zA-Z0-9_]*/g);
-        if (badBools) {
-          badBoolNameCount += badBools.length;
-        }
-      }
 
-      rawPrimitiveCount += (codeOnly.match(/\b(?:unsigned\s+int|unsigned\s+long|long\s+long)\b/g) ?? []).length;
-      logTempCount += (codeOnly.match(/\bUE_LOG\s*\(\s*LogTemp\b/g) ?? []).length;
-      customLogCategoryCount += (codeOnly.match(/\bDEFINE_LOG_CATEGORY(?:_STATIC)?\b/g) ?? []).length;
-      tryCatchCount += (codeOnly.match(/\btry\s*\{/g) ?? []).length;
-      defensiveTheaterCount += (codeOnly.match(/\bif\s*\(\s*!?\s*this\s*\)|\belse\s*\{\s*\}/g) ?? []).length;
+        rawPrimitiveCount += (codeOnly.match(/\b(?:unsigned\s+int|unsigned\s+long|long\s+long)\b/g) ?? []).length;
+        logTempCount += (codeOnly.match(/\bUE_LOG\s*\(\s*LogTemp\b/g) ?? []).length;
+        customLogCategoryCount += (codeOnly.match(/\bDEFINE_LOG_CATEGORY(?:_STATIC)?\b/g) ?? []).length;
+        tryCatchCount += (codeOnly.match(/\btry\s*\{/g) ?? []).length;
+        defensiveTheaterCount += (codeOnly.match(/\bif\s*\(\s*!?\s*this\s*\)|\belse\s*\{\s*\}/g) ?? []).length;
 
-      const tickMatch = codeOnly.match(/::Tick(?:Component)?\s*\([^)]*\)\s*\{[\s\S]{0,1200}\}/);
-      if (tickMatch && /\b(?:NewObject|SpawnActor|TArray<)\b/.test(tickMatch[0])) {
-        tickAllocCount += 1;
-      }
+        const tickMatch = codeOnly.match(/::Tick(?:Component)?\s*\([^)]*\)\s*\{[\s\S]{0,1200}\}/);
+        if (tickMatch && /\b(?:NewObject|SpawnActor|TArray<)\b/.test(tickMatch[0])) {
+          tickAllocCount += 1;
+        }
 
-      for (const cLine of commentLines) {
-        if (/\b(?:TODO|FIXME|For now, just|Example usage)\b/i.test(cLine)) {
-          todoCount += 1;
+        for (const cLine of commentLines) {
+          if (/\b(?:TODO|FIXME|For now, just|Example usage)\b/i.test(cLine)) {
+            todoCount += 1;
+          }
+          if (STEP_NARRATION_RE.test(cLine)) {
+            stepNarrationCount += 1;
+          }
+          if (EMOJI_RE.test(cLine) || MARKDOWN_IN_COMMENT_RE.test(cLine)) {
+            markdownOrEmojiCount += 1;
+          }
+          const hits = cLine.match(TYPO_PROSE_LEAK_RE);
+          if (hits) typoLeakCount += hits.length;
         }
-        if (STEP_NARRATION_RE.test(cLine)) {
-          stepNarrationCount += 1;
-        }
-        if (EMOJI_RE.test(cLine) || MARKDOWN_IN_COMMENT_RE.test(cLine)) {
-          markdownOrEmojiCount += 1;
-        }
-        const hits = cLine.match(TYPO_PROSE_LEAK_RE);
-        if (hits) typoLeakCount += hits.length;
       }
     }
   }
@@ -1322,8 +1325,9 @@ export function scorePluginCheckout(
     );
   }
 
-  const headerCount = scopedFiles.filter((f) => /\.h$/i.test(f.path)).length;
-  const cppCount = scopedFiles.filter((f) => /\.(?:h|hpp|cpp|inl)$/i.test(f.path)).length;
+  const headerCount = scopedFiles.filter((f) => /\.h$/i.test(f.path) && !THIRD_PARTY_PATH_RE.test(f.path)).length;
+  const cppCount = scopedFiles.filter((f) => /\.(?:h|hpp|cpp|inl)$/i.test(f.path) && !THIRD_PARTY_PATH_RE.test(f.path)).length;
+  const allCppCount = scopedFiles.filter((f) => /\.(?:h|hpp|cpp|inl)$/i.test(f.path)).length;
   const buildCsCount = scopedFiles.filter((f) => /\.(?:Build|Target)\.cs$/i.test(f.path)).length;
   const safetyIssues = findings.filter((f) => f.bucket === 'safety' && f.penalty > 0).length;
 
@@ -1331,7 +1335,7 @@ export function scorePluginCheckout(
     bucket: 'safety',
     severity: safetyIssues === 0 ? 'pass' : 'info',
     rule: 'static-capability-scan',
-    message: `Scanned ${buildCsCount} Build/Target.cs and ${cppCount} C++ source file(s) for process, network, file-write, registry, evasion, and dynamic-load capabilities.`,
+    message: `Scanned ${buildCsCount} Build/Target.cs and ${allCppCount} C++ source file(s) for process, network, file-write, registry, evasion, and dynamic-load capabilities.`,
     penalty: 0,
   });
 
