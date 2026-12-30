@@ -637,6 +637,7 @@ describe('vet.yml workflow', () => {
     expect(yamlText).toContain('workflow_call:');
     expect(yamlText).not.toContain('git clone --depth=1');
     expect(yamlText).toContain('gitleaks detect');
+    expect(yamlText).toContain('SecurityToken');
     expect(yamlText).toContain('clang-format');
     expect(yamlText).toContain('cppcheck');
     expect(yamlText).toContain('--suppress=unknownMacro');
