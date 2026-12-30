@@ -12,6 +12,7 @@ import {
 } from '../src/codeReview.js';
 
 const TEXT_EXT_RE = /\.(?:uplugin|uproject|cs|h|hpp|cpp|inl|md|ya?ml|json)$/i;
+const LICENSE_FILE_RE = /^(?:LICENSE|COPYING)(?:\.(?:md|txt))?$/i;
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.astro', 'dist']);
 
 function collectFiles(rootDir: string, currentDir = rootDir, out: CheckoutFile[] = []): CheckoutFile[] {
@@ -26,7 +27,7 @@ function collectFiles(rootDir: string, currentDir = rootDir, out: CheckoutFile[]
       collectFiles(rootDir, fullPath, out);
     } else if (st.isFile()) {
       const content =
-        TEXT_EXT_RE.test(entry) && st.size <= 512 * 1024
+        (TEXT_EXT_RE.test(entry) || LICENSE_FILE_RE.test(entry)) && st.size <= 512 * 1024
           ? readFileSync(fullPath, 'utf8')
           : undefined;
       out.push({ path: relPath, content });

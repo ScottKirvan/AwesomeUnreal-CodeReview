@@ -943,4 +943,34 @@ describe('vet.yml workflow', () => {
       report.buckets.find((b) => b.id === 'safety')?.findings.some((f) => f.rule === 'cpp-process-exec'),
     ).toBe(true);
   });
+
+  it('detects standard OSI license text from LICENSE.md when GitHub returns NOASSERTION', () => {
+    const report = scorePluginCheckout(
+      [
+        {
+          path: 'LICENSE.md',
+          content: `MIT License
+
+Copyright (c) 2019 Original Author
+This code includes modifications by Second Author.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.`,
+        },
+        { path: 'MyPlugin.uplugin', content: JSON.stringify({ FriendlyName: 'MyPlugin', EngineVersion: '5.6.0' }) },
+      ],
+      { license: 'NOASSERTION', isArchived: false, isFork: false, lastPushedAt: new Date().toISOString() },
+    );
+    const health = report.buckets.find((b) => b.id === 'health');
+    expect(health?.findings.some((f) => f.rule === 'license-clear' && f.message.includes('MIT'))).toBe(true);
+    expect(health?.findings.some((f) => f.rule === 'license-custom')).toBe(false);
+  });
 });
