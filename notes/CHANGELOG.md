@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/compare/v1.1.1...v1.2.0) (2026-12-31)
+
+
+### Features
+
+* detect standard OSI licenses from LICENSE files when GitHub returns NOASSERTION ([a2a7f5b](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/a2a7f5bdf77d0cbd4554870fe3fcf4b7af0fa6e3))
+* exclude ThirdParty/ C++ from Style and Quality while keeping Safety scans ([34c29a0](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/34c29a0b75307048f79625cfe7aa831a120e2da2))
+
+
+### Bug Fixes
+
+* allowlist UE AndroidFileServer SecurityToken in Config/*.ini ([a3c0d5d](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/a3c0d5d4603ecb5ab51d099a1c6b692ae4e839f9))
+
+
+### Performance Improvements
+
+* cache lizard, jscpd, gitleaks, osv-scanner, and scorecard in vet.yml ([2858181](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/commit/285818198bd1fbdf307931f84f1c01100a28aa6e))
+
 ## [1.1.1](https://github.com/ScottKirvan/AwesomeUnreal-CodeReview/compare/v1.1.0...v1.1.1) (2026-12-28)
 
 
