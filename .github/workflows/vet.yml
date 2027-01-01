@@ -44,7 +44,7 @@ jobs:
       branch: ${{ steps.checkout_target.outputs.branch }}
     steps:
       - name: Checkout AwesomeUnreal-CodeReview
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ScottKirvan/AwesomeUnreal-CodeReview
           ref: main
@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -84,7 +84,7 @@ jobs:
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Cache static analysis tools
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/vet-tools
           key: vet-tools-${{ runner.os }}-v1-gitleaks8.21.2-osv2.8.1-sc5.7.0
@@ -395,7 +395,7 @@ jobs:
           '
 
       - name: Upload code review report artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: code-review-report
           path: /tmp/code-review-report.json
